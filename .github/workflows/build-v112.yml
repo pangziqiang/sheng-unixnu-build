@@ -1,0 +1,236 @@
+name: build-v112-dualboot
+
+# One-off push-triggered build: UniXNU-sheng v1.1.2 + local dual-boot patches,
+# preserving the existing 128 GiB unixnu partition / 108 GiB Data seed
+# (UUID 51BD0DC3-EA5C-4A06-9D7A-A62AB672C974, sha256 5f685d45...).
+
+on:
+  push:
+    branches: [ci/v112-dual]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-v112-dualboot
+  cancel-in-progress: false
+
+env:
+  DATA_SEED_URL: https://raw.githubusercontent.com/pangziqiang/sheng-unixnu-build/8e67c640eede65918b7cb5f03d46f11240b47b0a/seed/data-51bd.dbr
+  DATA_SEED_SHA256: 5f685d45d2b78b0575c62f8cc15726fe17ddcc02ede21d84e2565e43f197efd5
+  MACOS_PARTITION_GIB: "128"
+  DATA_GIB: "108"
+  WORK_DIR: UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: check out device (UniXNU-sheng v1.1.2 + local patches)
+        uses: actions/checkout@v4
+        with:
+          repository: pangziqiang/UniXNU-sheng
+          ref: d3a80f57c7c6308feeb091c40a6be529f15c41d5
+          path: device
+          submodules: recursive
+
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          ref: 114d5fa7cfd0a8108a5c40e95dea0fd6c6aa1197
+          path: UniXNU
+          submodules: recursive
+
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/NativeMetal
+          ref: 2ff51c48d99817a3ae586108388e8a3af4cd219b
+          path: NativeMetal
+
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: f8cd5789f33614fabee0901fbb512b050efbaa58
+          path: uefi-sheng
+          submodules: false
+
+      - name: patch UniXNU-sheng for unixnu partition
+        id: dualpatches
+        run: |
+          python3 tools/patch_unixnu_sheng.py device \
+            --partition-gib "$MACOS_PARTITION_GIB" \
+            --data-gib "$DATA_GIB" \
+            --report "$RUNNER_TEMP/unixnu-patch.json" \
+            --github-output "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/unixnu-patch.json"
+
+      - name: select Xcode
+        run: |
+          XCODE_DEV=""
+          if [ -d "/Applications/Xcode_26.6.app/Contents/Developer" ]; then
+            XCODE_DEV="/Applications/Xcode_26.6.app/Contents/Developer"
+          else
+            LATEST_26=$(ls -d /Applications/Xcode_26.*.app 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$LATEST_26" ] && [ -d "$LATEST_26/Contents/Developer" ]; then
+              XCODE_DEV="$LATEST_26/Contents/Developer"
+            elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+              XCODE_DEV="/Applications/Xcode.app/Contents/Developer"
+            fi
+          fi
+          [ -n "$XCODE_DEV" ] || { echo "No usable Xcode installation found under /Applications" >&2; exit 1; }
+          echo "DEVELOPER_DIR=$XCODE_DEV" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$XCODE_DEV" xcodebuild -version
+          DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
+
+      - name: tools
+        run: |
+          brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+          LLVM_PREFIX=$(brew --prefix llvm)
+          LLD_PREFIX=$(brew --prefix lld)
+          BISON_PREFIX=$(brew --prefix bison)
+          # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
+          {
+            echo "$HOME/.cargo/bin"
+            echo "$BISON_PREFIX/bin"
+          } >> "$GITHUB_PATH"
+          TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
+          mkdir -p "$TOOLCHAIN_DIR"
+          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            ln -sf "$LLVM_PREFIX/bin/$name" "$TOOLCHAIN_DIR/$name"
+          done
+          ln -sf "$LLD_PREFIX/bin/lld-link" "$TOOLCHAIN_DIR/lld-link"
+          echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
+          echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
+          echo "UNIXNU_NATIVEMETAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
+
+          RUST_CHANNEL="stable"
+          if [ -f "NativeMetal/rust-toolchain.toml" ]; then
+            PARSED=$(python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          tc = tomllib.loads(Path('NativeMetal/rust-toolchain.toml').read_text()).get('toolchain', {})
+          print(tc.get('channel', 'stable'))
+          PY
+            )
+            [ -n "$PARSED" ] && RUST_CHANNEL="$PARSED"
+          fi
+          rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
+          rustup default "$RUST_CHANNEL"
+
+          # Fail fast, naming the tool, before building.
+          ok=1
+          for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
+                   mformat mcopy ipsw unifdef zstd; do
+            command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
+          done
+          for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            [ -x "$TOOLCHAIN_DIR/$t" ] || { echo "missing LLVM tool: $t"; ok=0; }
+          done
+          [ "$ok" = 1 ]
+
+      - name: prepare preserved Data seed
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, urllib.request
+          url = os.environ['DATA_SEED_URL']
+          digest = os.environ['DATA_SEED_SHA256'].lower()
+          path = pathlib.Path(os.environ['WORK_DIR']) / 'runtime/data.dbr'
+          if not url.startswith('https://') or len(digest) != 64:
+              raise SystemExit('invalid DATA_SEED_URL / DATA_SEED_SHA256')
+          with urllib.request.urlopen(url, timeout=120) as source:
+              data = source.read(64 * 1024 * 1024 + 1)
+          if len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
+              raise SystemExit('Seed size or SHA-256 mismatch')
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_bytes(data)
+          print(f'preserved seed: {path} bytes={len(data)} sha256={digest}')
+          PY
+
+      - name: package
+        working-directory: device
+        env:
+          UNIXNU_UNIQUE_CHIP_ID: "00000001"
+          UNIXNU_LAB_PASSWORD: "password"
+          UNIXNU_DATA_GIB: "108"
+          INIT_DATA: "false"
+          OS_PROFILE: "macos"
+          PAGE_SIZE: "16k"
+          RAM_TARGET: "8gb"
+          USES_SEED: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          scripts/package.sh \
+            --os macos \
+            --page-size 16k \
+            --ram 8gb \
+            --gpu-backend native \
+            --unixnu ../UniXNU \
+            --uefi ../uefi-sheng
+
+      - name: build dual-boot boot images
+        id: dualboot
+        run: |
+          STOCK_BOOT="device/.cache/firmware/sheng/porting-inputs/boot.img"
+          if [ ! -f "$STOCK_BOOT" ]; then
+            STOCK_BOOT=$(find device/.cache/firmware -name boot.img -print -quit 2>/dev/null || true)
+          fi
+          [ -f "$STOCK_BOOT" ] || { echo "stock boot.img not found under device/.cache/firmware" >&2; exit 1; }
+          LLVM_BIN="$(brew --prefix llvm)/bin"
+          make -C . selector LLVM_BIN="$LLVM_BIN" AARCH64_CC="$LLVM_BIN/clang"
+          python3 tools/build_dualboot_images.py \
+            --boot-dir "$WORK_DIR/boot" \
+            --stock-boot "$STOCK_BOOT" \
+            --selector firmware/selector/build/selector.bin \
+            --output-dir dualboot-images \
+            --patch-report "$RUNNER_TEMP/unixnu-patch.json"
+
+      - name: collect verification artifacts
+        run: |
+          mkdir -p v112-verify
+          cp dualboot-images/* v112-verify/
+          cp "$WORK_DIR/runtime/inputs.json" v112-verify/inputs.json
+          cp "$WORK_DIR/package.manifest.json" v112-verify/package.manifest.json
+          cp "$RUNNER_TEMP/unixnu-patch.json" v112-verify/unixnu-patch.json
+          {
+            echo "== inputs.json =="
+            cat "$WORK_DIR/runtime/inputs.json"
+            echo "== kernel config UUID =="
+            grep -R "CONFIG_XNU_OWNER_DATA_VOLUME_UUID" device/configs UniXNU/out 2>/dev/null | head -20 || true
+            echo "== macOS kernel_args =="
+            grep -n '"kernel_args"' device/board.toml | tail -2
+            echo "== boot image size =="
+            stat -f '%z %N' v112-verify/boot-dualboot-8gb.img
+            echo "== sha256 =="
+            shasum -a 256 v112-verify/boot-dualboot-8gb.img
+          } > v112-verify/verify.txt
+          cat v112-verify/verify.txt
+          SIZE=$(stat -f '%z' v112-verify/boot-dualboot-8gb.img)
+          if [ "$SIZE" -gt 99614720 ]; then
+            echo "::error::dual-boot image $SIZE exceeds 95 MiB unsigned limit" >&2
+            exit 1
+          fi
+
+      - name: upload verification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: v112-verify
+          retention-days: 7
+          if-no-files-found: error
+          path: v112-verify/
+
+      - name: publish verification artifact branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd v112-verify
+          git init -q -b artifacts/v112
+          git add .
+          git -c user.name=github-actions -c user.email=actions@github.com commit -q -m "v1.1.2 dual-boot artifact ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/artifacts/v112
+          echo "published artifacts/v112"
