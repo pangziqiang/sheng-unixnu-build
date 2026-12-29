@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .DS_Store
 # keepalive 2026-12-29 (no functional change)
+# workflow registration keepalive
