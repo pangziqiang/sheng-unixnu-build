@@ -1,4 +1,5 @@
 name: package-dualboot
+# workflow registration 2026-12-29
 # Adapted from UniXNU/UniXNU-sheng .github/workflows/package.yml
 # v1.0.0 stable build: UniXNU-sheng=v1.0.0, UniXNU=24d4779e, NativeMetal=7b8620cb, uefi-sheng=f8cd5789
 # (2026-12-23 main, commit 7ef60815836d540da312697b89712956094d2a77) with a
