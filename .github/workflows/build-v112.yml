@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: pangziqiang/UniXNU-sheng
-          ref: c93bce1540927b8479ad9d7e03fa1a8a97813456
+          ref: 09a226e034e1adee23aab61b580c7e0bc7923838
           path: device
           submodules: recursive
 
