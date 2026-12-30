@@ -1,0 +1,13 @@
+{
+  "device_dir": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/device",
+  "partition_gib": 128,
+  "data_gib": 108,
+  "old_userdata_first_lba": 3094592,
+  "old_userdata_last_lba": 64007162,
+  "lba_bytes": 4096,
+  "unixnu_first_lba": 30452480,
+  "unixnu_last_lba": 64006911,
+  "unixnu_bytes": 137438953472,
+  "new_userdata_end_lba": 30452479,
+  "new_userdata_bytes": 112057909248
+}

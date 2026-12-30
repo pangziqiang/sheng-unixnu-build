@@ -1,0 +1,74 @@
+{
+  "schema": "unxnu-sheng-preuefi-dualboot-v1",
+  "output": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/dualboot-images/boot-dualboot-8gb.img",
+  "verified": true,
+  "hardware_tested": false,
+  "sources": {
+    "stock_boot": {
+      "path": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/device/.cache/firmware/sheng/porting-inputs/boot.img",
+      "bytes": 100663296,
+      "sha256": "0a0d6aa64bb9e6a250b2cfb61d49aa06188a7ccac9d13fd300be697c9025e968"
+    },
+    "official_boot": {
+      "path": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot-8gb.img",
+      "bytes": 71106560,
+      "sha256": "5327bb8ac68f658addc52f3715ffae0f8beb0178072155ecd9deb74cf9011606"
+    },
+    "selector": {
+      "path": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/firmware/selector/build/selector.bin",
+      "bytes": 64172,
+      "sha256": "e4900402e0054c6212b857d349def5702448a029d6da224ad3cacda758c42ebb"
+    }
+  },
+  "official_extracted": {
+    "official_container_bytes": 71106560,
+    "official_kernel_section_bytes": 71097901,
+    "official_payload_bytes": 73732432,
+    "official_payload_sha256": "919e2a220c13ef83bcc2a4d1d36125889350053cafc101766f69c7fdf56c0ce2",
+    "official_dtb_bytes": 140142,
+    "official_dtb_sha256": "e0bb2ed85501cbd45533402c46d829a90c16589d3328c585544cb5194b68ec15"
+  },
+  "layout": {
+    "selector_meta_offset": 144,
+    "selector_offset": 48234496,
+    "selector_bytes": 64172,
+    "uefi_offset": 48300032,
+    "uefi_bytes": 73732432,
+    "orig_kernel_bytes": 47577600,
+    "orig_image_size": 48234496,
+    "orig_code1": 346161151,
+    "wrapped_kernel_bytes": 122036224,
+    "raw_image_size": 122036224,
+    "gzip_kernel_bytes": 92552358,
+    "dtb_bytes": 140142,
+    "kernel_section_bytes": 92692500,
+    "boot_image_bytes": 92700672,
+    "boot_image_sha256": "51a184afdfbbc458a3a5aeeeeab848a3df8d1ca922eaa9340bf0cfad9085826e",
+    "dtb_sha256": "e0bb2ed85501cbd45533402c46d829a90c16589d3328c585544cb5194b68ec15",
+    "selector_sha256": "e4900402e0054c6212b857d349def5702448a029d6da224ad3cacda758c42ebb",
+    "payload_sha256": "919e2a220c13ef83bcc2a4d1d36125889350053cafc101766f69c7fdf56c0ce2"
+  },
+  "verified_image": {
+    "boot_image_bytes": 92700672,
+    "boot_image_sha256": "51a184afdfbbc458a3a5aeeeeab848a3df8d1ca922eaa9340bf0cfad9085826e",
+    "kernel_section_bytes": 92692500,
+    "gzip_kernel_bytes": 92552358,
+    "dtb_bytes": 140142,
+    "dtb_sha256": "e0bb2ed85501cbd45533402c46d829a90c16589d3328c585544cb5194b68ec15",
+    "has_splash_region_label": true,
+    "wrapped_kernel_bytes": 122036224,
+    "selector_offset": 48234496,
+    "selector_meta_offset": 48234640,
+    "uefi_offset": 48300032,
+    "uefi_bytes": 73732432,
+    "uefi_sha256": "919e2a220c13ef83bcc2a4d1d36125889350053cafc101766f69c7fdf56c0ce2",
+    "orig_kernel_bytes": 47577600,
+    "orig_image_size": 48234496,
+    "orig_code1": 346161151
+  },
+  "notes": [
+    "Official UEFI payload and appended DTB are copied byte-for-byte from official_boot.",
+    "Host verification covers container, gzip, metadata, selector stack and lossless stock kernel recovery.",
+    "Real-device framebuffer orientation/stride, key EV bits and ABL acceptance remain to be tested on hardware."
+  ]
+}

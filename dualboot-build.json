@@ -1,0 +1,17 @@
+{
+  "stock_boot": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/device/.cache/firmware/sheng/porting-inputs/boot.img",
+  "stock_boot_sha256": "0a0d6aa64bb9e6a250b2cfb61d49aa06188a7ccac9d13fd300be697c9025e968",
+  "selector": "/Users/runner/work/sheng-unixnu-build/sheng-unixnu-build/firmware/selector/build/selector.bin",
+  "selector_sha256": "e4900402e0054c6212b857d349def5702448a029d6da224ad3cacda758c42ebb",
+  "patch_report": "unixnu-patch.json",
+  "images": [
+    {
+      "official_boot": "boot-8gb.img",
+      "official_sha256": "5327bb8ac68f658addc52f3715ffae0f8beb0178072155ecd9deb74cf9011606",
+      "dualboot_image": "boot-dualboot-8gb.img",
+      "dualboot_sha256": "51a184afdfbbc458a3a5aeeeeab848a3df8d1ca922eaa9340bf0cfad9085826e",
+      "dualboot_bytes": 92700672,
+      "report": "boot-dualboot-8gb.json"
+    }
+  ]
+}
